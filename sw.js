@@ -1,10 +1,10 @@
-/* Shows what arrives, opens the right case when it is tapped, and keeps the page's own files so that it opens at once.
-   It asks nobody for anything: the only requests are for the page's own files. build.mjs fills in the two marks. */
-const FILES = ["./","./manifest.webmanifest","./icon-192.png","./assets/hanken-grotesk-latin-wght-normal-CaVRRdDk.woff2","./assets/index-Dvovh6Ij.js","./assets/red-hat-display-latin-wght-normal-BX-N26TK.woff2","./assets/style-C4j68L8R.css"];
-const CACHE = 'innovedge-page-df5edfeeec';
+/* Shows what arrives, opens the right page when it is tapped, and keeps the pages' own files so that they open without internet.
+   It asks nobody for anything: the only requests are for the page's own files. */
+const FILES = ["./","./test.html","./manifest.webmanifest","./icon-192.png","./assets/hanken-grotesk-latin-wght-normal-CaVRRdDk.woff2","./assets/index-Dvovh6Ij.js","./assets/red-hat-display-latin-wght-normal-BX-N26TK.woff2","./assets/style-C4j68L8R.css"];
+const CACHE = 'innovedge-page-c9e79fb4e7';
 const KEEP = 'innovedge-arrived';
 
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) =>
   e.waitUntil(
     caches
@@ -13,11 +13,23 @@ self.addEventListener('activate', (e) =>
       .then(() => self.clients.claim()),
   ),
 );
+/** A page comes fresh from its address, so that a change, and a change back, shows at the next opening. Without internet, or when it takes too long, the kept one. */
+async function page(e, u) {
+  const c = await caches.open(CACHE);
+  const kept = () => c.match(u.pathname).then((r) => r || c.match('./'));
+  const fresh = fetch(u.pathname, { cache: 'no-cache' }).then((r) => {
+    if (!r.ok) throw new Error(String(r.status));
+    e.waitUntil(c.put(u.pathname, r.clone()));
+    return r;
+  });
+  const late = new Promise((ok) => setTimeout(ok, 2500)).then(kept);
+  return Promise.race([fresh.catch(kept), late.then((r) => r || fresh)]);
+}
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
-  const page = e.request.mode === 'navigate';
-  e.respondWith(caches.open(CACHE).then((c) => c.match(page ? './' : e.request, { ignoreSearch: true })).then((hit) => hit || fetch(e.request)));
+  if (e.request.mode === 'navigate') return e.respondWith(page(e, u));
+  e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true })).then((hit) => hit || fetch(e.request)));
 });
 
 /** Only an address of this page. Anything else opens the page itself. */

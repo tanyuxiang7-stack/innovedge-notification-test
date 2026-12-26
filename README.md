@@ -1,3 +1,3 @@
-# Notification test
+# Innovedge demonstration
 
-A demonstration page for one phone. Every customer and helper on it is made up. It holds no business records, no keys and no subscriptions.
+A demonstration for one phone. Every customer, every helper and every amount in it is made up. It holds no business records, no keys and no subscriptions.
